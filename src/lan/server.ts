@@ -4,7 +4,8 @@ import { type MatchRoom, Match, type Rules } from './match';
 import { key, type Why } from './meet';
 import type { Sign } from './nearby';
 import { BIG, clean, FRESH, type Hearer, isPart, newId, type Note, type Part, type Pass, SILENT, type Seat } from './room';
-import { type Knock, unwrap, wrap } from './wire';
+import { Voices } from './voices';
+import { type Knock, type Parcel, unwrap, wrap } from './wire';
 
 export interface ServerAbout {
   /** The same as in the `About` of the players. */
@@ -21,6 +22,10 @@ export interface ServerAbout {
 export interface ServerLine {
   /** `data` is plain, for `JSON.stringify`. */
   send(data: unknown): void;
+  /** The same with `data` as JSON already. What goes to everybody is then only written once. */
+  text?(json: string): void;
+  /** For bytes, where the line can carry them as they are, as a WebSocket can. They take a quarter less than as text. */
+  bytes?(data: Uint8Array): void;
   close(): void;
   /** Whether much of what was sent has not gone out yet. What may get lost is then left out, so that the rest is not late. */
   behind?(): boolean;
@@ -33,6 +38,16 @@ interface ServerEvents {
 }
 /** What a server has with one device. It gets its seat with its first word. */
 interface Guest { id: number; line: ServerLine; in: boolean; heard: number; asked: number }
+
+/** One message, for as many as it is for. Each way to write it down is only gone once. */
+class Mail {
+  readonly raw: Uint8Array | null;
+  private made: Parcel | null = null;
+  private json = '';
+  constructor(private note: object | ArrayBuffer, readonly fast: boolean) { this.raw = note instanceof ArrayBuffer ? new Uint8Array(note) : null; }
+  get parcel(): Parcel { return (this.made ??= wrap(this.note, this.fast)); }
+  get text(): string { return (this.json ||= JSON.stringify(this.parcel)); }
+}
 
 const NOBODY = -1;
 /** Milliseconds for the first words of a device. */
@@ -66,6 +81,7 @@ export class ServerRoom implements MatchRoom {
   readonly lead = NOBODY;
   readonly host = true;
   readonly linked = true;
+  readonly served = true;
   /** The same on every device that is in this room. */
   readonly id = newId();
   private all: Seat[] = [];
@@ -85,6 +101,8 @@ export class ServerRoom implements MatchRoom {
   private listeners: { [K in keyof ServerEvents]: Set<ServerEvents[K]> } = { seats: new Set(), said: new Set() };
   private parts = new Map<Part, Hearer>();
   private named: string;
+  /** Many voices go by way of this room, see voices.ts. */
+  private voices = new Voices((to, d) => this.sendAll(to, { k: 'call', from: NOBODY, d }, true));
 
   constructor(private about: ServerAbout) { this.named = about.code ?? ''; }
 
@@ -130,11 +148,13 @@ export class ServerRoom implements MatchRoom {
     };
   }
 
-  /** To everybody, or only to the seat `to`. It comes from -1. `fast` may get lost and never waits. At most 64 KB. */
-  say(data: unknown, how: { to?: number; fast?: boolean } = {}): void {
-    const note: Note = { k: 'say', from: NOBODY, to: how.to, d: data };
-    if (JSON.stringify(note).length > BIG) throw new Error('too much for one message');
-    this.pass(note, !!how.fast);
+  /** To everybody, or only to the seat `to`, or to several. It comes from -1. `fast` may get lost and never waits. At most 64 KB. */
+  say(data: unknown, how: { to?: number | readonly number[]; fast?: boolean } = {}): void {
+    const { to, fast } = how, some = typeof to === 'object' ? to : null;
+    const mail = new Mail({ k: 'say', from: NOBODY, to: some ? undefined : (to as number | undefined), d: data }, !!fast);
+    // A few more for what is around it.
+    if (mail.text.length > BIG + 16) throw new Error('too much for one message');
+    for (const g of [...this.guests.values()]) if (g.in && (some ? some.includes(g.id) : to === undefined || to === g.id)) this.post(g, mail);
   }
   /** Nobody new comes in, or they may again. Those whose seat is kept always may. */
   async lock(on = true): Promise<void> { if (this.shut !== on) { this.shut = on; this.spread(); this.stir(); } }
@@ -153,6 +173,7 @@ export class ServerRoom implements MatchRoom {
     for (const g of this.guests.values()) { this.send(g.id, { k: 'bye', how: 'left' }); g.line.close(); }
     this.guests.clear();
     this.since.clear();
+    this.voices.close();
     this.all = [];
     for (const part of [...this.parts.values()]) part.over();
     this.emit('seats', this.all);
@@ -184,6 +205,7 @@ export class ServerRoom implements MatchRoom {
   private drop(g: Guest, lost = false): void {
     if (this.guests.get(g.id) !== g) return;
     this.guests.delete(g.id);
+    this.voices.gone(g.id);
     g.line.close();
     if (!g.in) return;
     if (this.about.back && lost) {
@@ -194,7 +216,7 @@ export class ServerRoom implements MatchRoom {
   }
   private vacate(id: number): void { this.all = this.all.filter((s) => s.id !== id); delete this.keys[id]; this.since.delete(id); }
   private word(k: string): Note { return { k, t: 0, id: NOBODY, room: this.id, server: true, seats: this.all, shut: this.shut, code: this.named, round: this.own }; }
-  private spread(): void { for (const g of this.guests.values()) if (g.in) this.send(g.id, this.word('seats')); }
+  private spread(): void { const mail = new Mail(this.word('seats'), false); for (const g of [...this.guests.values()]) if (g.in) this.post(g, mail); }
   private tellSeats(): void { this.spread(); this.stir(); this.emit('seats', this.all); }
   private stir(): void { this.parts.get('near')?.heard(NOBODY, null); }
   /** For `Beacon`. @internal */
@@ -214,22 +236,31 @@ export class ServerRoom implements MatchRoom {
       }
       this.send(g.id, { ...this.word('hello'), you: g.id, key: this.keys[g.id] });
       this.tellSeats();
-    } else if (m.k === 'say' || isPart(m.k)) { if (JSON.stringify(m).length > BIG) return; m.from = g.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || isPart(m.k)) { if (JSON.stringify(m).length > BIG) return; m.from = g.id; if (m.k !== 'call' || !this.voices.heard(g.id, m.d)) this.pass(m, fast); }
     else if (m.k === 'pong') { if (seat) seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (seat && seat.away !== !!m.on) { seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g, m.page === true);
     else if (!isOurs(m.k)) this.note(g.id, m);
   }
   private pass(m: Note, fast: boolean): void {
-    for (const g of [...this.guests.values()]) if (g.in && g.id !== m.from && (m.to === undefined || m.to === g.id)) this.send(g.id, m, fast);
+    const mail = new Mail(m, fast);
+    for (const g of [...this.guests.values()]) if (g.in && g.id !== m.from && (m.to === undefined || m.to === g.id)) this.post(g, mail);
     if (m.from === NOBODY || (m.to !== undefined && m.to !== NOBODY)) return;
     if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (isPart(m.k)) this.parts.get(m.k)?.heard(Number(m.from), m.d);
   }
   /** For `Match`: straight to one seat. @internal */
   send(to: number, note: Note | ArrayBuffer, fast = false): void {
     const g = this.guests.get(to);
-    if (!g || (fast && g.line.behind?.())) return;
-    g.line.send(wrap(note, fast));
+    if (g) this.post(g, new Mail(note, fast));
+  }
+  /** For `Match`: the same to several. @internal */
+  sendAll(to: readonly number[], note: Note | ArrayBuffer, fast = false): void {
+    const mail = new Mail(note, fast);
+    for (const id of to) { const g = this.guests.get(id); if (g) this.post(g, mail); }
+  }
+  private post({ line }: Guest, mail: Mail): void {
+    if (mail.fast && line.behind?.()) return;
+    if (mail.raw && line.bytes) line.bytes(mail.raw); else if (line.text) line.text(mail.text); else line.send(mail.parcel);
   }
   private note(from: number, note: Note): void {
     if (this.notes) this.notes(from, note);

@@ -33,7 +33,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) if (!zh) e
 // `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one. With `?meet=server`
 // the page came from `server.mjs`, which has the room and the rules.
 const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
-const about = { game: 'duo', version: 5, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : where === 'server' ? meetServer(`${location.origin}/room`) : meet(where) };
+const about = { game: 'duo', version: 6, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : where === 'server' ? meetServer(`${location.origin}/room`) : meet(where) };
 $('open').hidden = where === 'server';
 
 const show = (name: 'start' | 'lobby' | 'play') => {

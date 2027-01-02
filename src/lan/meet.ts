@@ -124,7 +124,7 @@ export function meetTabs(name = 'syndroo-lan'): Meet {
 
 /**
  * For a game that runs on a server, see `ServerRoom`. The server takes a WebSocket at `url/code` for each device. Its
- * messages are JSON, one for each word to or from `ServerRoom.enter`.
+ * messages are JSON, one for each word to or from `ServerRoom.enter`, or the bytes of `ServerLine.bytes` as they are.
  */
 export function meetServer(url: string): Meet {
   const base = url.replace(/^http/, 'ws').replace(/\/+$/, '');
@@ -134,6 +134,7 @@ export function meetServer(url: string): Meet {
     join: (code, on) => new Promise((done, fail) => {
       let ws: WebSocket;
       try { ws = new WebSocket(`${base}/${code}`); } catch { fail(new LanError('offline')); return; }
+      ws.binaryType = 'arraybuffer';
       let up = false;
       const late = setTimeout(() => { fail(new LanError('offline')); ws.close(); }, 10000);
       ws.onopen = () => {
@@ -141,7 +142,7 @@ export function meetServer(url: string): Meet {
         clearTimeout(late);
         done({ server: true, tell: (data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); }, close: () => { ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); }, behind: () => ws.bufferedAmount > 65536 });
       };
-      ws.onmessage = (e) => { let m: unknown; try { m = JSON.parse(String(e.data)); } catch { return; } on.heard(m); };
+      ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) { on.heard(e.data); return; } let m: unknown; try { m = JSON.parse(String(e.data)); } catch { return; } on.heard(m); };
       ws.onclose = ws.onerror = () => { clearTimeout(late); if (up) { up = false; on.lost(); } else fail(new LanError('offline')); };
     }),
   };
