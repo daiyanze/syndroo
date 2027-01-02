@@ -17,6 +17,7 @@ export function wrap(data: object | ArrayBuffer, fast: boolean): Parcel {
 }
 /** Null for anything else. */
 export function unwrap(m: any): object | ArrayBuffer | null {
+  if (m instanceof ArrayBuffer) return m;
   if (m?.n && typeof m.n === 'object') return m.n;
   if (typeof m?.b !== 'string') return null;
   try { return Uint8Array.from(atob(m.b), (c) => c.charCodeAt(0)).buffer; } catch { return null; }
@@ -43,7 +44,7 @@ export class Wire implements Way {
     if (this.gone) return;
     if (m.yes) { clearTimeout(this.timer); this.yes(); return; }
     const data = unwrap(m);
-    if (data) this.heard(data instanceof ArrayBuffer ? data : JSON.stringify(data), 'f' in m);
+    if (data) this.heard(data instanceof ArrayBuffer ? data : JSON.stringify(data), m instanceof ArrayBuffer || 'f' in m);
   }
   send(data: string | ArrayBuffer, fast: boolean): void { if (!this.gone && !(fast && this.behind())) this.tell(wrap(typeof data === 'string' ? JSON.parse(data) : data, fast)); }
   /** The line broke. */

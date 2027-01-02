@@ -23,7 +23,7 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   const not = {
     webkit: 'is what brings the others there',
     solid: 'needs WebGPU',
-    senses: 'needs made up devices',
+    senses: 'needs made up devices', crowd: 'needs a made up microphone',
     lan: 'no connection comes about', 'lan-page': 'no connection comes about', back: 'no connection comes about', handover: 'no connection comes about', nearby: 'no connection comes about', together: 'no connection comes about', remote: 'no connection comes about',
   };
   const there = /for t in ([\w ]+); do/.exec(read('.github/workflows/browsers.yml'))?.[1].split(' ') ?? [];
@@ -41,7 +41,7 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   check('whatever makes a sound begins it by way of wake.ts or quiet.ts', src.filter((f) => /new AudioContext/.test(read(f)) && !own.includes(f) && !/from '(\.\.?\/)+(wake|quiet)'/.test(read(f))));
   const only = (what, ...files) => src.filter((f) => what.test(read(f)) && !files.includes(f));
   check('only painter.ts and sea.ts have shaders that WebGPU cannot use', only(/ShaderMaterial|onBeforeCompile/, 'src/solid/painter.ts', 'src/solid/sea.ts'));
-  const hot = ['src/math.ts', 'src/ball.ts', 'src/grid.ts', 'src/pad.ts', 'src/platforms.ts'];
+  const hot = ['src/math.ts', 'src/ball.ts', 'src/grid.ts', 'src/mind.ts', 'src/pad.ts', 'src/platforms.ts', 'src/steer.ts'];
   check('what runs in every step measures with hyp() of math.ts, not with Math.hypot, which leaves rubbish', hot.filter((f) => /Math\.hypot\(\w/.test(read(f).replace(/^ *\/[/*].*$/gm, ''))));
   check('canvases take their pixels from picture.scale()', only(/devicePixelRatio/, 'src/picture.ts', 'src/settings.ts'));
 }

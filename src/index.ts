@@ -78,8 +78,16 @@ export type { Body, Bump, Falling, Platform } from './platforms';
 export { letGo, moveBody, newBody, stepPlatforms, topAt } from './platforms';
 
 // Ground made of cells: standing on it, seeing and shooting over it, finding the way.
-export type { Way } from './grid';
+export type { Leg, Walking, Way } from './grid';
 export { Grid, NO_WAY } from './grid';
+
+// Computer players: what they see and remember, how they move among others, and long thinking beside the page.
+export type { Eyes, Mind, Wits } from './mind';
+export { fade, hear, hunch, lookOut, newMind, notice, reacts, remember, steady, stuck, thinks, turnTo, wits } from './mind';
+export { among, intercept } from './steer';
+export { Thinker, thinksFor } from './thinker';
+export type { Revealed } from './reveal';
+export { showMind, showWay } from './reveal';
 
 // Turning any web page into a map that can be walked on, broken and put back.
 export type { PageBlock, PageRules, Role } from './block';

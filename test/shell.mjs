@@ -105,8 +105,8 @@ await phone.tap('#on'); await hide(phone, true); await hide(phone, false); is('a
   // The loop of the game runs by itself here, and counts its pictures.
   const quiet = await open({});
   await quiet.evaluate(() => { const w = window; w.drawn = 0; w.long = 0; w.picture.doze = 0.4; w.loop = new w.Loop((dt) => { w.drawn++; w.long += dt; w.shell.read(dt); }); w.loop.start(); });
-  /** Pictures in a second, and how many seconds the game was told. */
-  const pace = () => quiet.evaluate(async () => { const w = window, n = w.drawn, s = w.long, t = performance.now(); await new Promise((f) => setTimeout(f, 1000)); const took = (performance.now() - t) / 1000; return { fps: (w.drawn - n) / took, time: (w.long - s) / took }; });
+  /** Pictures in a second, and how many seconds the game was told. Over two of them: in a single one a picture or two more or less is as much as the limit leaves. */
+  const pace = () => quiet.evaluate(async () => { const w = window, n = w.drawn, s = w.long, t = performance.now(); await new Promise((f) => setTimeout(f, 2000)); const took = (performance.now() - t) / 1000; return { fps: (w.drawn - n) / took, time: (w.long - s) / took }; });
   const few = (r) => r.fps > 6 && r.fps < 14, many = (r) => r.fps > 25, say = (r) => `${r.fps.toFixed(1)} ${r.time.toFixed(2)}`, show = (s) => quiet.evaluate((s) => window.shell.show(s), s), idle = () => quiet.waitForTimeout(600);
   await idle(); let r = await pace();
   check('a title that nobody touches shows few pictures, and time runs as fast', few(r) && r.time > 0.85, say(r));

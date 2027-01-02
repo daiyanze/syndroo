@@ -75,7 +75,9 @@ for (let i = 0; i < 5; i++) await page.click('#less');
 is('a button goes down in steps, for the sounds alone', await look(), { sound: 0.5, music: 1, said: '50%,100%,on,Deutsch', at: '0.5', level: '0.25,0.25,0.25,1', log: Array(5).fill('sound').join() });
 check('and the sound is weaker', await hear() === 0.125);
 check('so is one from the side', Math.abs(await run(() => window.far.out.gain.value) - 0.2) < 0.001);
-await page.fill('#slide', '10'); await page.waitForTimeout(400);
+await page.fill('#slide', '10');
+// It takes a moment to get there, and longer where the machine is busy.
+await page.waitForFunction(() => Math.abs(window.music.out.gain.value - 0.125) < 0.01, null, { timeout: 15000 }).catch(() => {});
 is('a slider sets the music', await look(), { music: 0.5, said: '50%,50%,on,Deutsch', log: 'music' });
 check('which glides to it, on top of its own volume', Math.abs(await run(() => window.music.out.gain.value) - 0.125) < 0.01, String(await run(() => window.music.out.gain.value)));
 await run(() => { window.music.volume = 1; }); await page.waitForTimeout(400);

@@ -58,5 +58,33 @@ for (const p of crowd) {
 - 墙变了以后路会自己重算。算完之前沿用旧的，所以没人会停在原地。
 - `way.done` 说有没有算完过第一次。`way.far[z * grid.w + x]` 是离目标多远，单位是五分之一格，等于 `NO_WAY` 就是走不到。
 - 走八个方向，不会从两个墙角之间挤过去。
-- 高度大于 0 的格子一律不走，寻路不会跳。
+- 高度大于 0 的格子一律不走，除非你说他们会跳，见下面。
 - 默认记住 96 个目标，再多就忘掉最久没用的，构造函数的第三个参数能改。
+
+## 难走的地、跳和梯子
+
+```ts
+import { Grid } from 'syndroo';
+
+const grid = new Grid(40, 24, { jump: 1, effort: 2 });   // 跳得上高 1 的箱子，跳一次抵多走 2 格
+grid.cost(8, 4, 3, 5, 2);                 // 从 (8, 4) 起宽 5 深 2 是泥地，走一格抵三格
+const gone = grid.link(12, 9, 15, 9, 4);  // 从 (12, 9) 能到 (15, 9)，例如跳过水沟，抵走 4 格
+gone();                                   // 桥断了
+```
+
+<!-- given: import { Grid } from 'syndroo'; const grid = new Grid(9, 9); declare const me: { x: number; z: number }; declare function walk(x: number, z: number): void; declare function jump(x: number, z: number): void; -->
+```ts
+const way = grid.way(7, 6);
+grid.work(400);
+const leg = grid.leg(way, me.x, me.z);    // 像 next，还说怎么过去
+if (leg?.how === 'walk') walk(leg.x, leg.z);
+else if (leg) jump(leg.x, leg.z);         // 'jump' 是往上跳，'link' 是你连的那一段
+```
+
+- 寻路只管选路。泥地里走得慢、怎么跳、怎么爬梯子，都由你的游戏做。
+- 走到起跳的那一格上，`leg` 才会说要跳，在那之前它说的是怎么走到那一格。从高处下来算 `'walk'`。
+- `cost` 是 1 到 20 的整数，1 就是恢复平常。危险的地方也可以用它，例如对方守着的路口。
+- `link` 只通一个方向，要来回就连两次。
+- 有了难走的地，就不要先用 `straight` 判断能不能直走：它只看墙，会从泥地中间穿过去。
+- `new Grid(w, h, { aslant: false })` 只走上下左右。
+- `grid.flee(way, x, z)` 反过来用：`way` 是去追你的人那里的路，它说往哪跑，不会跑进看得见的死路。

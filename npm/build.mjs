@@ -45,6 +45,9 @@ for (const [f, text] of skill(version)) writeFileSync(join(out, 'skills/syndroo'
 // `npx syndroo new`, and the game it makes: with this very engine and the tools it was tested with.
 mkdirSync(join(out, 'bin'));
 cpSync('npm/new/syndroo.js', join(out, 'bin/syndroo.js'));
+// `npx syndroo wasm`, and what stands in for syndroo/wasm there.
+cpSync('npm/new/wasm.js', join(out, 'bin/wasm.js'));
+cpSync('npm/flat.ts', join(out, 'bin/flat.ts'));
 cpSync('npm/new/template', join(out, 'template'), { recursive: true });
 const game = join(out, 'template/package.json');
 writeFileSync(game, readFileSync(game, 'utf8').replace('__SYNDROO__', `^${version}`).replace('__ESBUILD__', devDependencies.esbuild).replace('__TYPESCRIPT__', devDependencies.typescript));

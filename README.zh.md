@@ -55,11 +55,11 @@ loop.start();
 ## 它有什么
 
 - **游戏的外框**：[标题、暂停和结束](https://syndroo.com/zh/shell)、[设置](https://syndroo.com/zh/settings)、[键盘、触屏和手柄合成一套动作](https://syndroo.com/zh/controls)、[玩家自己改键的一页](https://syndroo.com/zh/guide)
-- **2D**：[镜头、特效、动画、光照](https://syndroo.com/zh/draw)，[墙、平台和子弹](https://syndroo.com/zh/collide)，[寻路](https://syndroo.com/zh/grid)
+- **2D**：[镜头、特效、动画、光照](https://syndroo.com/zh/draw)，[墙、平台和子弹](https://syndroo.com/zh/collide)，[寻路](https://syndroo.com/zh/grid)，[电脑玩家](https://syndroo.com/zh/bots)
 - **3D**：[用简单形状搭的世界](https://syndroo.com/zh/solid)，用 WebGL 或 WebGPU 画
 - **声音**：[不用音频文件的音效，还有背景音乐](https://syndroo.com/zh/sound)
 - **一起玩**：[同一个 Wi-Fi 下几个人联机](https://syndroo.com/zh/lan)，带语音和聊天；[分队](https://syndroo.com/zh/teams)；[手机当手柄](https://syndroo.com/zh/remote)。玩家靠一个小服务找到彼此，要[自己部署](services/meet)
-- **还有**：[任意网页变成地图](https://syndroo.com/zh/page)、[Mod](https://syndroo.com/zh/mods)、[体感、麦克风和摄像头](https://syndroo.com/zh/sense)
+- **还有**：[任意网页变成地图](https://syndroo.com/zh/page)、[Mod](https://syndroo.com/zh/mods)、[重计算编译成 WebAssembly](https://syndroo.com/zh/wasm)、[体感、麦克风和摄像头](https://syndroo.com/zh/sense)
 
 每个部分都是能单独用的小类，没引入的不会进到你的游戏里。
 

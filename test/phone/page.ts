@@ -1,12 +1,15 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Tabs, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Gestures, Grid, Guide, Loop, Mic, Motion, Music, Notice, Pager, Rng, SenseError, Shell, Stereo, Synth, Tabs, Thinker, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, hunch, keepText, keptText, lookOut, moveBody, newBody, newMind, notice, picture, reacts, remember, showMind, sight, steady, wits } from '../../src';
 import { Beacon, Match, Nearby, Room, Teams, Voice, aroundTabs, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
+import { Core } from '../../src/wasm';
+import * as queens from '../../docs/demos/files/queens';
+import { WASM } from '../../docs/demos/files/queens.wasm';
 import { KIND } from './kind';
 
 const auto = new URLSearchParams(location.search).has('auto'), zh = !auto && /^zh/i.test(navigator.language);
@@ -187,6 +190,11 @@ async function all(): Promise<void> {
     // A simulator without a graphics card may fall behind, but it is never too fast.
     return [rate > (auto ? 5 : 50) && rate < 70, `${rate.toFixed(1)} a second, ${seen.pictures} pictures`];
   });
+  await attempt('heavy sums run as WebAssembly, and the same without', async () => {
+    const core = new Core(WASM, queens), times: number[] = [], ways = [false, true].map((plainly) => { core.plainly = plainly; const { f } = core, from = performance.now(), n = f.queens(10); times.push(Math.round(performance.now() - from)); return n; });
+    core.plainly = false;
+    return [core.fast && ways.every((n) => n === 724), { fast: core.fast, ways, ms: times }];
+  });
   await attempt('a flat picture fills the screen', async () => {
     const r = canvas.getBoundingClientRect(), p = [...g.getImageData(canvas.width - 2, canvas.height - 2, 1, 1).data];
     return [Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && p[2] > 100, [r.width, r.height, innerWidth, innerHeight, ...p]];
@@ -260,7 +268,7 @@ async function all(): Promise<void> {
     const server = new ServerRoom({ game: 'check', version: 1, code: 'HERE' }), about = { game: 'check', version: 1, meet: {
       open: async () => { throw new Error('not here'); },
       join: async (_: string, on: { heard(d: unknown): void; lost(): void }) => {
-        const later = (fn: () => void) => { setTimeout(fn, 2); }, copy = (d: unknown) => JSON.parse(JSON.stringify(d)), end = server.enter({ send: (d) => { const c = copy(d); later(() => on.heard(c)); }, close: () => later(() => on.lost()) });
+        const later = (fn: () => void) => { setTimeout(fn, 2); }, copy = (d: unknown) => JSON.parse(JSON.stringify(d)), end = server.enter({ send: (d) => { const c = copy(d); later(() => on.heard(c)); }, bytes: (d) => { const c = d.slice().buffer; later(() => on.heard(c)); }, close: () => later(() => on.lost()) });
         return { server: true, tell: (d: unknown) => { const c = copy(d); later(() => end.heard(c)); }, close: () => end.lost() };
       },
     } };
@@ -290,6 +298,25 @@ async function all(): Promise<void> {
     d.begin(0, 0, 100, 100, 1); d.light(50, 50, 40, 1, { core: 0.8, shape: sight(50, 50, 40, [{ x: 60, y: 30, w: 5, h: 40 }]) }); d.draw(t);
     const at = (x: number, y: number) => t.getImageData(x, y, 1, 1).data[0];
     return [at(50, 50) > 200 && at(30, 50) > 200 && at(75, 50) < 30 && at(3, 3) < 30, [at(50, 50), at(30, 50), at(75, 50), at(3, 3)]];
+  });
+  await attempt('a computer player sees, reacts and remembers, and is drawn', async () => {
+    const w = { ...wits(1), far: 9 }, m = newMind(), rng = new Rng(2), grid = new Grid(12, 5), me = { id: 0, x: 1.5, y: 2.5 }, foe = { id: 1, x: 7.5, y: 2.5 };
+    const look = () => lookOut(m, w, me, [foe], { clear: (a, b) => grid.clear(a.x, 0.5, a.y, b.x, 0.5, b.y) })?.id ?? -1;
+    notice(m, w, rng, look()); remember(m, foe.x, foe.y, 3);
+    let steps = 0; while (!reacts(m, w) && steps < 99) { steady(m, w, rng, 1 / 60); steps++; }
+    grid.fill(5, 0, 1, 5, 1); notice(m, w, rng, look());
+    const t = Object.assign(document.createElement('canvas'), { width: 120, height: 50 }).getContext('2d')!;
+    t.setTransform(10, 0, 0, 10, 0, 0); showMind(t, m, me, { w, walls: grid });
+    const at = (x: number) => t.getImageData(x, 22, 1, 1).data[3];
+    return [steps > 10 && steps < 25 && m.foe === -1 && hunch(m)?.[0] === 7.5 && at(40) > 0 && at(60) === 0, [steps, m.foe, at(40), at(60)]];
+  });
+  await attempt('long thinking goes on beside the page', async () => {
+    // Timers and not pictures: a busy simulator may draw only once in this time, though nothing keeps the page from going on.
+    let on = 0; const count = setInterval(() => { on++; }, 20);
+    const t = new Thinker<number, number>('onmessage = ({ data }) => { const end = Date.now() + 600; while (Date.now() < end); postMessage({ id: data.id, a: data.q * 2 }); };', () => -1);
+    let got = 0; t.ask(21, (a) => { got = a; });
+    await until(() => got, 20000); clearInterval(count); t.end();
+    return [got === 42 && on > 3, { got, on }];
   });
   await attempt('a notice goes away by itself, and an arrow points out of the window', async () => {
     const line = document.body.appendChild(document.createElement('p')), n = new Notice((what) => { line.textContent = what ?? ''; });

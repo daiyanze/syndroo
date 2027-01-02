@@ -55,11 +55,11 @@ loop.start();
 ## What is in it
 
 - **The frame of a game**: [title, pause and end](https://syndroo.com/en/shell), [settings](https://syndroo.com/en/settings), [one set of actions for keyboard, touch and gamepad](https://syndroo.com/en/controls), and [a page where players change their keys](https://syndroo.com/en/guide)
-- **2D**: [camera, effects, animation, light](https://syndroo.com/en/draw), [walls, platforms and shots](https://syndroo.com/en/collide), [finding the way](https://syndroo.com/en/grid)
+- **2D**: [camera, effects, animation, light](https://syndroo.com/en/draw), [walls, platforms and shots](https://syndroo.com/en/collide), [finding the way](https://syndroo.com/en/grid), [computer players](https://syndroo.com/en/bots)
 - **3D**: [worlds made of simple shapes](https://syndroo.com/en/solid), drawn with WebGL or WebGPU
 - **Sound**: [effects without audio files, and music](https://syndroo.com/en/sound)
 - **Together**: [several players on one Wi-Fi](https://syndroo.com/en/lan) with voice and chat, [teams](https://syndroo.com/en/teams), and [a phone as the controller](https://syndroo.com/en/remote). Players find each other through a small service that you [run yourself](services/meet)
-- **More**: [any web page as the map](https://syndroo.com/en/page), [mods](https://syndroo.com/en/mods), [motion, microphone and camera](https://syndroo.com/en/sense)
+- **More**: [any web page as the map](https://syndroo.com/en/page), [mods](https://syndroo.com/en/mods), [heavy sums as WebAssembly](https://syndroo.com/en/wasm), [motion, microphone and camera](https://syndroo.com/en/sense)
 
 Each part is a small class that works without the others, and what you do not import does not end up in your game.
 

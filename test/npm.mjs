@@ -16,12 +16,12 @@ renameSync(join('dist/npm', info.filename), tgz);
 
 const root = JSON.parse(readFileSync('package.json', 'utf8'));
 const names = info.files.map((f) => f.path);
-const odd = names.filter((f) => !/^(package\.json|LICENSE|README\.md|dist\/.+\.(js|d\.ts)|skills\/syndroo\/(SKILL|references\/[\w-]+)\.md|bin\/syndroo\.js|template\/.+)$/.test(f));
+const odd = names.filter((f) => !/^(package\.json|LICENSE|README\.md|dist\/.+\.(js|d\.ts)|skills\/syndroo\/(SKILL|references\/[\w-]+)\.md|bin\/(syndroo\.js|wasm\.js|flat\.ts)|template\/.+)$/.test(f));
 const guides = names.filter((f) => f.startsWith('skills/')).length;
 const game = names.filter((f) => f.startsWith('template/')).length;
 const sources = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.ts')).length;
 check('only the code, its types, the docs, the game to begin with, the licence and a README are in it', !odd.length && game === readdirSync('npm/new/template', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length
-  && names.length === sources * 2 + guides + game + 4, `${names.length} files, ${odd.join(' ')}`);
+  && names.length === sources * 2 + guides + game + 6, `${names.length} files, ${odd.join(' ')}`);
 check('it has the version of the repository', info.version === root.version && info.name === root.name);
 
 const dir = mkdtempSync(join(tmpdir(), 'syndroo-npm-'));

@@ -44,7 +44,7 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f
   }
   check('every link inside the docs leads somewhere', !odd.length, odd.join(' | '));
   check('a wrong address gets a page of its own', existsSync('docs/out/404.html') && !readFileSync('docs/out/404.html', 'utf8').includes('location'));
-  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}${readFileSync('src/mods/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}${readFileSync('src/mods/index.ts', 'utf8')}${readFileSync('src/wasm/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
   check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
 }
 {
@@ -104,7 +104,12 @@ await page.setViewportSize({ width: 390, height: 800 });
 {
   const wide = [];
   wrong = [];
-  for (const p of pages) { await page.goto(`${base}/${p}`); if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(p); }
+  for (const p of pages) {
+    await page.goto(`${base}/${p}`);
+    // The example of mods fetches its own script. Safari calls it an error when one leaves before that has come.
+    for (const f of page.frames()) if (f.url().includes('/demos/mods.')) { await f.waitForSelector('#game iframe', { state: 'attached' }); }
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(p);
+  }
   check('no page is wider than a phone', !wide.length && !wrong.length, [...wide, ...wrong].join(' | '));
 }
 await page.setViewportSize({ width: 1200, height: 800 });

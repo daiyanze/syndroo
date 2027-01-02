@@ -20,6 +20,7 @@ npm install syndroo
 import { Loop, Keys } from 'syndroo';              // 2D and everything general
 import { Stage, Shapes } from 'syndroo/solid';     // 3D, drawn with WebGL
 import { openWebGPU } from 'syndroo/solid/webgpu'; // 3D drawn with WebGPU instead
+import { Core } from 'syndroo/wasm';               // heavy sums as WebAssembly
 import { Room, Match, Voice, Chat } from 'syndroo/lan'; // LAN play, voice and text chat
 ```
 

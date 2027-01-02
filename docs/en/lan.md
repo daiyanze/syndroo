@@ -192,7 +192,7 @@ if (Room.before(about)) {
 
 ## Talking
 
-People in one room can talk. Every device makes a `Voice`, and the sound goes straight from one to the other without a server. Games that make none do not carry the code.
+People in one room can talk. Every device makes a `Voice`, and the sound goes straight from one to the other, mostly without a server. Games that make none do not carry the code.
 
 <!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
 ```ts
@@ -232,7 +232,8 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
   - If neither did, the player says so: `voice.adjust(id, { beside: true })`. Give everybody in your list such a button.
 - **Somebody who was found by the tune and walks away** is not noticed. Open the microphone again, or set `beside: false`. A phone with its sound off cannot play the tune, so there the button has to do.
 - With two in one room and a third elsewhere, the third may still hear an echo. Headphones help.
-- Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do. With up to three in a channel, sound is sent in shorter bits and comes about 20 ms sooner. With more it is not, so as not to crowd the Wi-Fi.
+- **Many who talk together**: on a [server](server.md) with more than 8 in one channel, everybody sends their voice to the server once, and it passes it on to those in the channel. Up to 6 are heard at once. The engine changes over by itself, and the game stays as it is. Voices come about 0.2 seconds late, people in the same room are no longer found out, and an echo is more likely, so headphones help. In an older browser without `AudioEncoder` or `AudioDecoder` one is not heard then, or hears nobody. A page with a CSP has to allow scripts from `blob:`.
+- Otherwise everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do. With up to three in a channel, sound is sent in shorter bits and comes about 20 ms sooner. With more it is not, so as not to crowd the Wi-Fi.
 - The microphone needs a page opened over https, or `localhost`. A game in an `iframe` needs `allow="microphone"` on it.
 - While the microphone is open, an iPhone may turn down the other sounds of the game.
 

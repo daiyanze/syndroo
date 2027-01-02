@@ -37,6 +37,9 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 撞墙、站上平台、子弹打中 | [moveRound、moveBody、firstHit](collide.md) |
 | 斜看的场地和会弹会滚的球 | [GroundView、stepBall](ball.md) |
 | 有墙的格子地面、寻路、视线 | [Grid](grid.md) |
+| 电脑玩家：看、听、记、瞄准、避让 | [newMind、lookOut、among](bots.md) |
+| 棋类的长考，不卡画面 | [Thinker](bots.md) |
+| 棋类电脑这样的重计算，编译成 WebAssembly | [Core](wasm.md) |
 | 3D 世界 | [Stage 和它的伙伴](solid.md) |
 | 把网页变成地图 | [PageMap、PageFx](page.md) |
 | 同一个 Wi-Fi 下几个人一起玩 | [Room、Match、Voice](lan.md) |

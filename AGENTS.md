@@ -6,7 +6,7 @@
 
 ## 目录
 
-- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，各自单独引入。
+- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，`src/wasm/` 是重的计算，各自单独引入。
 - `docs/zh`、`docs/en`、`docs/demos`：文档和例子。`examples/`：小样例。
 - `test/`：检查。`test/phone/` 是在 Safari 和手机里打开的自检网页。
 - `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包，`npm/new/` 是 `npx syndroo new` 和它生成的小游戏。`releases/`：每版的更新说明。
@@ -44,6 +44,8 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 和 `examples/duo/server.mjs` 的 `version` 一起加一，漏了后一个就进不了服务器的房间。（`test/lan.mjs` 的 `server`）不改的话，新旧版本会连在一起再出错。
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
+- **编译成 WebAssembly 的文件，在 JavaScript 里也要算得一样。** `<i32>x` 在 JavaScript 里什么也不做，国际象棋因此两边走出不同的棋，要写 `whole(x)`；整数相除写 `(a / b) | 0`。（`test/wasm.mjs`）
+- **服务器发的局面是一环接一环的差别，还原用的那一份不能交给游戏。** 游戏改了它，后面每一条都会还原错。交出去的是另一份。没有把握时就要一份完整的，不要猜。（`test/server.mjs`、`test/pack.mjs`）
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
 - **列表里的位置有含义时不要删元素。** 平台碎了标 `gone`，因为人靠列表位置记住脚下是谁。
 
@@ -79,6 +81,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### 菜单
 
 - **网页上的新标记先到游戏仓库里搜一遍再定名字。** `data-key` 早就被游戏用来写键名，所以快捷键叫 `data-hot`。
+- **标记名和游戏约好以后，发版前再搜一遍游戏仓库。** 0.8.0 前约好了 `data-hot` 等名字，三款游戏就先用这些名字自己写了一套，`Shell` 又自动带上 `Shortcuts`，按一下算两次。单款测试大多没发现，要另跑游戏仓库里的菜单测试（test 目录的 menus.mjs）。
 - **升级不能改变现有游戏的样子和 Esc 的意思。** 键名只写进 `data-hint`，写了 `data-hints` 才有样式；游戏给了 `back` 时，盖在前面的面板还是由它关。
 - **鼠标或手指按着时不要改按键提示。** 换设备的那一下会让提示变宽变窄，按钮从指针下面挪开，这一下点击就丢了。`Shortcuts` 等松开后再写。（`test/shortcuts.mjs`）
 - 面板里哪些能停焦点、一行停在哪，只在 `src/steps.ts` 的 `able` 里判断，`Menu`、快捷键和 `check` 都用它，不要另写一份。（`test/rows.mjs`）

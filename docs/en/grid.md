@@ -58,5 +58,33 @@ for (const p of crowd) {
 - When a wall changes, the ways are worked out anew by themselves. Until that is done the old one is used, so nobody stops.
 - `way.done` tells whether it has been worked out once. `way.far[z * grid.w + x]` is how far it is to the goal in fifths of a cell, and `NO_WAY` means one cannot get there.
 - It goes in eight directions and never squeezes through between two corners.
-- It keeps off every cell higher than 0. It does not jump.
+- It keeps off every cell higher than 0, unless you say that they jump, see below.
 - It remembers 96 goals and then forgets the one not used for longest. The third argument of the constructor changes that.
+
+## Mud, jumps and ladders
+
+```ts
+import { Grid } from 'syndroo';
+
+const grid = new Grid(40, 24, { jump: 1, effort: 2 });   // they get onto crates 1 high, and a jump is worth 2 cells of walking
+grid.cost(8, 4, 3, 5, 2);                 // from (8, 4), 5 wide and 2 deep, is mud: a cell counts as three
+const gone = grid.link(12, 9, 15, 9, 4);  // one gets from (12, 9) to (15, 9), such as over a ditch, worth 4 cells
+gone();                                   // the bridge is down
+```
+
+<!-- given: import { Grid } from 'syndroo'; const grid = new Grid(9, 9); declare const me: { x: number; z: number }; declare function walk(x: number, z: number): void; declare function jump(x: number, z: number): void; -->
+```ts
+const way = grid.way(7, 6);
+grid.work(400);
+const leg = grid.leg(way, me.x, me.z);    // as next, and it says how to get there
+if (leg?.how === 'walk') walk(leg.x, leg.z);
+else if (leg) jump(leg.x, leg.z);         // 'jump' is a jump up, 'link' is what you linked
+```
+
+- It only chooses the way. Being slow in mud, jumping and climbing are up to your game.
+- `leg` only tells of a jump once somebody stands on the cell where it begins. Until then it is the way to that cell. Down from somewhere high is `'walk'`.
+- `cost` takes whole numbers from 1 to 20, and 1 is as usual again. It also suits dangerous places, such as a corner that the others watch.
+- A `link` leads one way only. Link twice for both.
+- With mud about, do not ask `straight` first whether one can walk straight there. It only knows walls and would lead through the middle of it.
+- `new Grid(w, h, { aslant: false })` only goes up, down, left and right.
+- `grid.flee(way, x, z)` is the other way round: `way` leads to whoever is after you, and it says where to run, never into a dead end in sight.

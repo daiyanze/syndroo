@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // `npx syndroo@latest new my-game` makes a folder with a small game in it that runs at once.
+// `npx syndroo wasm src/mind.ts` compiles heavy sums of a game, see wasm.js.
 // It is plain JavaScript that needs nothing installed: npm runs this very file.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { wasm } from './wasm.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// In the package this is bin/, in the repository npm/new/, where `bunx syndroo` of a game that has the engine from GitHub finds it.
+const here = dirname(fileURLToPath(import.meta.url)), packed = existsSync(join(here, '../package.json')), root = join(here, packed ? '..' : '../..');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 const HELP = `syndroo ${version}
@@ -17,18 +20,26 @@ const HELP = `syndroo ${version}
   --lang en|zh     the language of the game, otherwise that of your system
   --no-install     only write the files
 
+  npx syndroo wasm src/mind.ts       compile heavy sums into src/mind.wasm.ts
+
+  --check          write nothing, and fail if src/mind.wasm.ts is out of date
+
 https://syndroo.com
 `;
 const stop = (why) => { console.error(`${why}\n\n${HELP}`); process.exit(1); };
 
 let args;
 try {
-  args = parseArgs({ allowPositionals: true, options: { lang: { type: 'string' }, 'no-install': { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
+  args = parseArgs({ allowPositionals: true, options: { lang: { type: 'string' }, 'no-install': { type: 'boolean' }, check: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
 } catch (e) { stop(e.message); }
 const { values, positionals: [command, folder, ...rest] } = args;
 
 if (values.version) { console.log(version); process.exit(); }
 if (values.help || !command) { console.log(HELP); process.exit(); }
+if (command === 'wasm') {
+  if (!folder) stop('Which file?');
+  process.exit(wasm([folder, ...rest], !!values.check, join(here, packed ? 'flat.ts' : '../flat.ts')) ? 0 : 1);
+}
 if (command !== 'new') stop(`There is no command "${command}".`);
 if (!folder || rest.length) stop(folder ? 'One folder, please. A name with spaces goes in quotes.' : 'How shall the folder be called?');
 if (values.lang && !['en', 'zh'].includes(values.lang)) stop('--lang is en or zh.');
@@ -47,7 +58,7 @@ const title = basename(to);
 /** What npm takes for a name. */
 const name = title.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-game';
 const html = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const from = join(root, 'template');
+const from = join(here, packed ? '../template' : 'template');
 const copy = (dir) => {
   mkdirSync(join(to, dir), { recursive: true });
   for (const f of readdirSync(join(from, dir), { withFileTypes: true })) {

@@ -9,7 +9,7 @@ import { GOAL, legal, Sim } from './rules';
 const [port = 8080, code = 'STAR'] = process.argv.slice(2);
 const page = readFileSync(fileURLToPath(new URL('out/index.html', import.meta.url)));
 
-const room = new ServerRoom({ game: 'duo', version: 5, seats: 4, code, back: 60 });
+const room = new ServerRoom({ game: 'duo', version: 6, seats: 4, code, back: 60 });
 let sim = null, match = null, round = 0;
 function begin() {
   match?.end();
@@ -34,7 +34,7 @@ const web = Bun.serve({
     maxPayloadLength: 1 << 18,
     open(ws) {
       if (ws.data.code !== code) { ws.send(JSON.stringify({ no: 'unknown' })); ws.close(); return; }
-      ws.data.guest = room.enter({ send: (m) => ws.send(JSON.stringify(m)), close: () => ws.close(), behind: () => ws.getBufferedAmount() > 65536 });
+      ws.data.guest = room.enter({ send: (m) => ws.send(JSON.stringify(m)), text: (m) => ws.send(m), bytes: (b) => ws.send(b), close: () => ws.close(), behind: () => ws.getBufferedAmount() > 65536 });
     },
     message(ws, text) { let m = null; try { m = JSON.parse(text); } catch { /* Not from this game. */ } ws.data.guest?.heard(m); },
     close(ws) { ws.data.guest?.lost(); },

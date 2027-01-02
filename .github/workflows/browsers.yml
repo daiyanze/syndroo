@@ -47,7 +47,7 @@ jobs:
         run: |
           export PLAYWRIGHT_AT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
           bad=
-          for t in new hop sea heard assets docs speed dark pad controls shell fit choice shortcuts rows pager gestures settings guide typing mods; do
+          for t in new hop sea heard assets docs speed dark thinker pad controls shell fit choice shortcuts rows pager gestures settings guide typing mods; do
             echo "::group::$t"
             # A Mac has no timeout. One that hangs must not take the others with it.
             perl -e 'alarm 180; exec @ARGV' bun "test/$t.mjs" || bad="$bad $t"
