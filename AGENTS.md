@@ -45,6 +45,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
 - **编译成 WebAssembly 的文件，在 JavaScript 里也要算得一样。** `<i32>x` 在 JavaScript 里什么也不做，国际象棋因此两边走出不同的棋，要写 `whole(x)`；整数相除写 `(a / b) | 0`。（`test/wasm.mjs`）
+- **服务器发的局面是一环接一环的差别，还原用的那一份不能交给游戏。** 游戏改了它，后面每一条都会还原错。交出去的是另一份。没有把握时就要一份完整的，不要猜。（`test/server.mjs`、`test/pack.mjs`）
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
 - **列表里的位置有含义时不要删元素。** 平台碎了标 `gone`，因为人靠列表位置记住脚下是谁。
 

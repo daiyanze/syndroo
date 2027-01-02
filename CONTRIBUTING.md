@@ -25,6 +25,8 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。`bun test/lan.mjs voice` 只试语音，包括两个人在同一个房间里；`room` 和 `tunes` 只试后面这一项，前者靠说话认出来，后者靠提示音。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，也看网络挤满时大家会不会一起少发、平时会不会变慢，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
+- `test/crowd.mjs` 检查很多人一起说话时由服务器转发的语音：十个人和服务器都在一个网页里，麦克风是浏览器自带的假的。
+- `test/pack.mjs` 检查服务器发局面用的格式：随便什么局面，写出去再读回来都一样，乱码会被拒绝。不用浏览器，几秒。
 - `test/server.mjs` 检查服务器上的房间，用真的 WebSocket，不用浏览器，约 16 秒。`bun test/lan.mjs server` 用两个网页在样例的服务器上玩一局。
 - `test/teams.mjs` 检查分队：换队、抢最后一个位置、换房主、断线回来，也在服务器的房间里试，不用浏览器。
 - `test/nearby.mjs` 检查附近房间的列表：在会丢消息的假网络里，在服务器的房间里，再用 Chrome 里的真房间关门、离开、换房主，约 25 秒。

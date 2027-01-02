@@ -10,7 +10,7 @@ For a whole example see `server.mjs` in [examples/duo](https://github.com/daiyan
 
 The engine takes care of the room and the rules. How words get there and back is up to you: for each device that comes, hand its line to `enter`. This uses `ws` from npm; what comes with Bun works as well.
 
-<!-- given: declare class WebSocketServer { constructor(o: { port: number }); on(e: 'connection', fn: (ws: { send(s: string): void; close(): void; bufferedAmount: number; on(e: string, fn: (data: unknown) => void): void }) => void): void } type Act = { x: number }; type State = { players: { id: number; x: number }[] }; declare const newSim: (ids: number[]) => { s: State; step(i: Record<number, Act>): void }; -->
+<!-- given: declare class WebSocketServer { constructor(o: { port: number }); on(e: 'connection', fn: (ws: { send(s: string | Uint8Array): void; close(): void; bufferedAmount: number; on(e: string, fn: (data: unknown) => void): void }) => void): void } type Act = { x: number }; type State = { players: { id: number; x: number }[] }; declare const newSim: (ids: number[]) => { s: State; step(i: Record<number, Act>): void }; -->
 ```ts
 import { ServerRoom } from 'syndroo/server';
 
@@ -19,6 +19,8 @@ const room = new ServerRoom({ game: 'mygame', version: 1, seats: 4, code: 'STAR'
 new WebSocketServer({ port: 8080 }).on('connection', (ws) => {
   const guest = room.enter({
     send: (data) => ws.send(JSON.stringify(data)),
+    text: (json) => ws.send(json),               // JSON already: written once, however many it is for
+    bytes: (data) => ws.send(data),              // the state, as bytes
     close: () => ws.close(),
     behind: () => ws.bufferedAmount > 65536,     // on a slow network, what may get lost is not sent
   });
@@ -46,7 +48,7 @@ room.on('said', (from, data) => {                // somebody pressed begin
 | `enter(line)` | A device has come. Returns `heard` and `lost`, to be called when something comes in and when it is gone |
 | `play(rules, { round, hz })` | Begins a round and keeps it going. The rules are those of a `Match`, without `read` |
 | `seats`, `on('seats')` | Who is there. The server itself is not among them |
-| `say(data, { to, fast })`, `on('said')` | Says something to the players; hears what they say to everybody or to the server |
+| `say(data, { to, fast })`, `on('said')` | Says something to the players, `to` may be a list of several; hears what they say to everybody or to the server |
 | `code` | The code that players are told. It can change on the way |
 | `round` | The number of the round that is on, or `null` |
 | `lock`, `remove`, `close` | Shuts the door, asks somebody to leave, ends it all |
@@ -72,7 +74,25 @@ room.on('said', (from, data) => { if (from === room.lead && data?.begin) begin(d
 - `meetServer` connects to `address/code`. One server can have many rooms and picks one by the code. When there is none, it answers `{ no: 'unknown' }`.
 - It need not be a WebSocket: write a `Meet` of your own and add `server: true` to what `join` gives back.
 - Coming back after dropping out works as always, with `back` on both sides. `handover` does nothing on a server, as there is no host to follow.
-- Voices still go straight from player to player and not through the server, so only people on one network hear each other. `SharedMods` needs a player who is the host and does not work on a server yet.
+- Voices go straight from player to player and not through the server, so only people on one network hear each other. With more than 8 in one channel the server passes them on, see [Talking](lan.md#talking). `SharedMods` needs a player who is the host and does not work on a server yet.
+
+## Many in one round
+
+A server sends the state in another way than a player who is the host. The engine changes over by itself, and the game stays as it is:
+
+- Only what is not as expected is sent. Whoever walks on and a clock that runs down cost nothing, nor does what stands still.
+- Everybody gets the same bytes, which are written once. One more player is only one more to send them to.
+- Players no longer repeat what they did. With more than 8 of them several steps go together, as many as `every` says, so what they do arrives a few steps later.
+
+There are three things you can do besides:
+
+- Give `enter` a `text` and a `bytes`, as above. It works without them, and takes a little more.
+- Write `every: 3` for 20 states a second. The more players, the more it helps.
+- Write `grain` to say how fine each kind of number has to be, as in `grain: { x: 0.01, yaw: 0.01 }`. Without it three digits are kept. **The server and the players need the same.**
+
+A shooter with 64 players (20 states a second, about 45 values for each of them) was measured on a machine in the cloud: a round takes about a fifth of one core, and each player gets about 25 KB a second. The players were made up and on the same machine as the server.
+
+When one core is not enough, run several processes and keep each room in one of them.
 
 ## Good to know
 

@@ -23,7 +23,7 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   const not = {
     webkit: 'is what brings the others there',
     solid: 'needs WebGPU',
-    senses: 'needs made up devices',
+    senses: 'needs made up devices', crowd: 'needs a made up microphone',
     lan: 'no connection comes about', 'lan-page': 'no connection comes about', back: 'no connection comes about', handover: 'no connection comes about', nearby: 'no connection comes about', together: 'no connection comes about', remote: 'no connection comes about',
   };
   const there = /for t in ([\w ]+); do/.exec(read('.github/workflows/browsers.yml'))?.[1].split(' ') ?? [];

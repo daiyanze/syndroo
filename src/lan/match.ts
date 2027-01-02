@@ -1,4 +1,5 @@
 import { ahead, blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
+import { type Grain, grainOf, Packer, settle, Unpacker } from './pack';
 import type { Seat } from './room';
 
 /** What a match needs of its room: a `Room`, the `FrameRoom` of a game with mods, or a `ServerRoom`. */
@@ -11,8 +12,12 @@ export interface MatchRoom {
   readonly linked?: boolean;
   readonly seats: readonly Seat[];
   lock(on?: boolean): Promise<void>;
+  /** Whether the host is a server that reaches everybody over a line on which nothing gets lost by itself. */
+  readonly served?: boolean;
   /** @internal */
   send(to: number, note: any, fast?: boolean): void;
+  /** The same for several, for a room that can save work that way. @internal */
+  sendAll?(to: readonly number[], note: any, fast?: boolean): void;
   /** @internal */
   attend(fn: ((from: number, note: any) => void) | null, swap?: (() => void) | null, how?: { round: number; fresh: (id: number) => void } | null): void;
 }
@@ -40,6 +45,11 @@ export interface Rules<S, I> extends Smooth {
   late?: boolean;
   /** Steps from one state that is sent to the next. 1 unless said otherwise; more sends less, and shows it later. */
   every?: number;
+  /**
+   * By the name of a number, wherever it is in the state: the smallest step that anybody would see, as in
+   * `{ x: 0.01, yaw: 0.01 }`. Without it numbers keep three digits. Only counts on a server, where less is sent for it.
+   */
+  grain?: Record<string, number>;
   /**
    * When the network is too crowded for everybody to send in every step, all send less often until it
    * is calm again. Only the host looks, and only its numbers count. What is left out is as in `CROWD`;
@@ -88,7 +98,9 @@ export const CROWD: Readonly<Crowd> = { players: 5, every: 2, late: 4, share: 0.
  * `ages` is how many steps old the newest state was that the guest knew, for each message since the last look,
  * and `best` the least so far. `done` is the last input that was used, `spare` the fewest that were left over in the last `seen` steps.
  */
-interface Line { queue: [number, any][]; last: unknown; got: number; dry: number; ack: number; done: number; spare: number; seen: number; ages: number[]; best: number }
+interface Line { queue: [number, any][]; last: unknown; got: number; dry: number; ack: number; done: number; spare: number; seen: number; ages: number[]; best: number;
+  /** On a server: the steps of the last three states that this guest has, the newest first, the last thing it was told, and when it last had to begin anew. */
+  chain: number[]; told: number; anew: number }
 
 /** Messages in which a guest repeats an input, in case one gets lost, and the longest it may be told to wait between two. */
 const TIMES = 4;
@@ -107,7 +119,11 @@ const REACH = 4;
 const SMALL = 1000;
 /** Inputs without an answer after which the own player waits, too. */
 const AHEAD = 30;
-const line = (done: number): Line => ({ queue: [], last: undefined, got: done, dry: 0, ack: 0, done, spare: Infinity, seen: 0, ages: [], best: Infinity });
+/** With more players than this a server lets them say what they do only as often as it says how things stand. */
+const MANY = 8;
+/** The first byte of what a server sends, where the others have whether it is packed. */
+const SERVED = 2;
+const line = (done: number): Line => ({ queue: [], last: undefined, got: done, dry: 0, ack: 0, done, spare: Infinity, seen: 0, ages: [], best: Infinity, chain: [], told: 0, anew: -1 });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The first byte says whether the rest is packed. What is small goes out at once, without a promise in between. */
@@ -118,6 +134,7 @@ function squeeze(text: string, send: (data: ArrayBuffer) => void): void {
   else void new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then((data) => mark(1, new Uint8Array(data)));
 }
 function unfold(data: ArrayBuffer, take: (text: string) => void): void {
+  if (new Uint8Array(data)[0] > 1) return;
   const rest = data.slice(1);
   if (!new Uint8Array(data)[0]) take(new TextDecoder().decode(rest));
   else void new Response(new Blob([rest]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(take).catch(() => {});
@@ -174,11 +191,27 @@ export class Match<S, I> {
   private dones: Record<number, number> = {};
   /** The last picture under the old host, until there is one from the new one. */
   private kept: Plain = null;
+  private grain: Grain;
+  private packer: Packer;
+  /** A server: what happened, with a number for each, and the number of the last one when a state was sent. */
+  private news: { at: number; no: number; d: Plain }[] = [];
+  private no = 0;
+  private noAt = new Map<number, number>();
+  /** A server: the step of the last state that was sent. */
+  private put = -1;
+  /** Guests of a server: the states as they came. The ones in `states` go to the game, which may change them. */
+  private pure = new Map<number, Plain>();
+  /** Guests of a server: that it is one, the steps from one message to the next, and a state that could not be read. */
+  private sure = false;
+  private rest = 1;
+  private lost = 0;
 
   constructor(readonly room: MatchRoom, private rules: Rules<S, I>, round = 0) {
     this.every = rules.every ?? 1;
     this.crowd = rules.crowd === false ? null : { ...CROWD, ...rules.crowd };
     this.round = round;
+    this.grain = grainOf(rules.grain);
+    this.packer = new Packer(this.grain);
     this.leading = room.host;
     room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null, { round, fresh: (id) => this.lines.delete(id) });
     if (room.host && !rules.late) void room.lock();
@@ -231,7 +264,9 @@ export class Match<S, I> {
 
   /** Only the host: goes to `told` on every device. */
   tell(what: unknown): void {
-    for (const s of this.room.seats) if (s.id !== this.room.me) this.room.send(s.id, { k: 'tell', r: this.round, at: this.now, d: copy(what) });
+    // A server sends it along with the next state.
+    if (this.room.served) this.news.push({ at: this.now, no: ++this.no, d: copy(what) });
+    else     for (const s of this.room.seats) if (s.id !== this.room.me) this.room.send(s.id, { k: 'tell', r: this.round, at: this.now, d: copy(what) });
     this.rules.told?.(what);
   }
   /** The room stays, for another round. */
@@ -247,6 +282,7 @@ export class Match<S, I> {
     this.era++;
     for (const [, what] of this.events.splice(0)) this.rules.told?.(what);
     this.states.clear();
+    this.pure.clear();
     this.lines.clear();
     this.drift = this.kept = null;
     this.at = performance.now();
@@ -269,10 +305,12 @@ export class Match<S, I> {
   private lead(): void {
     // A server has no player of its own.
     const inputs: Record<number, I> = this.room.me < 0 ? {} : { [this.room.me]: this.rules.read() };
-    for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id && !s.gone)) this.lines.delete(id);
+    const here = new Set<number>();
+    for (const s of this.room.seats) if (!s.gone) here.add(s.id);
+    for (const id of [...this.lines.keys()]) if (!here.has(id)) this.lines.delete(id);
     for (const [id, l] of this.lines) {
       // Too many waiting: those that say the same as the next one are not missed.
-      while (l.queue.length > QUEUE && (l.queue.length > 12 || this.idle(l))) l.queue.shift();
+      while (l.queue.length > QUEUE + this.batch - 1 && (l.queue.length > 12 || this.idle(l))) l.queue.shift();
       // Some that are left over in every step only make all that follow late.
       if (l.seen >= 60) { if (l.spare && this.idle(l)) l.queue.shift(); l.seen = 0; l.spare = Infinity; }
       if (l.queue.length) { const [n, input] = l.queue.shift()!; l.last = input; l.done = n; l.dry = 0; inputs[id] = input; }
@@ -321,7 +359,45 @@ export class Match<S, I> {
   private idle({ queue: [a, b] }: Line): boolean {
     return !!b && (same(a[1], b[1]) || (!!this.rules.hold && same(a[1], this.rules.hold(a[1]))));
   }
+  /** A server with many players: how many steps of a guest come at once. */
+  private get batch(): number { return this.room.served && this.lines.size > MANY ? Math.min(RARE, this.every) : 1; }
+  /**
+   * From a server nothing gets lost by itself, so what it sent last is what a guest has. Nearly everybody has the same,
+   * and it is written only once. A guest gets its first state when it has said something, so that it is there to hear it.
+   */
+  private serve(): void {
+    const last = this.states.get(this.put), now = settle(this.rules.save(), last, this.grain);
+    this.states.set((this.put = this.now), now);
+    this.noAt.set(this.now, this.no);
+    for (const k of this.states.keys()) if (k <= this.now - KEPT) { this.states.delete(k); this.noAt.delete(k); }
+    while (this.news.length && this.news[0].at <= this.now - KEPT) this.news.shift();
+    const by = new Map<string, Line[]>(), ids = new Map<Line, number>();
+    for (const s of this.room.seats) {
+      const l = s.gone ? undefined : this.lines.get(s.id);
+      if (!l) continue;
+      if (l.chain.length && !this.states.has(l.chain[0])) l.chain = [];
+      l.chain = l.chain.filter((n) => this.states.has(n));
+      const key = `${l.chain} ${l.told}`;
+      ids.set(l, s.id);
+      const all = by.get(key); if (all) all.push(l); else by.set(key, [l]);
+    }
+    const rest = this.batch, p = this.packer;
+    for (const all of by.values()) {
+      const { chain, told } = all[0];
+      p.start(SERVED);
+      for (const n of [this.round, this.now, this.gap - 1, rest - 1, chain.length]) p.count(n);
+      for (const n of chain) p.count(this.now - n);
+      if (chain.length) p.state(now, this.states.get(chain[0]), this.states.get(chain[1]), this.states.get(chain[2])); else p.whole(now);
+      p.whole(this.news.filter((e) => e.no > told).map((e) => [this.now - e.at, e.d]));
+      // What its own player has done so far is different for each, but all of them together are only a few bytes.
+      p.whole(this.rules.own ? [...this.lines].map(([id, l]) => [id, this.now - l.done]) : null);
+      const data = p.done(), to = all.map((l) => ids.get(l)!);
+      if (this.room.sendAll) this.room.sendAll(to, data, true); else for (const id of to) this.room.send(id, data, true);
+      for (const l of all) { l.chain = [this.now, ...chain].slice(0, 3); l.told = this.no; if (!chain.length) l.anew = this.now; }
+    }
+  }
   private publish(): void {
+    if (this.room.served) return this.serve();
     const guests = this.room.seats.filter((s) => s.id !== this.room.me && !s.gone);
     if (!guests.length) return;
     const now = copy(this.rules.save());
@@ -351,8 +427,15 @@ export class Match<S, I> {
     const a = Number(m.a);
     if (a > l.ack) l.ack = a;
     if (a > 0 && a <= this.now) l.ages.push(this.now - a);
-    // Each message repeats the last few inputs, in case one got lost.
-    const all = m.i.slice(0, TIMES * RARE);
+    // A state did not get through to this guest, or it could not be used. It goes on from the last one that did.
+    if (Number(m.w) > l.anew) {
+      l.chain = l.ack && this.states.has(l.ack) ? [l.ack] : [];
+      l.told = Math.min(l.told, this.noAt.get(l.ack) ?? l.told);
+      l.anew = this.now;
+    }
+    // Each message repeats the last few inputs, in case one got lost. On a sure line it says how often each of them is meant.
+    const times: unknown[] = Array.isArray(m.t) ? m.t : [];
+    const all = m.i.slice(0, TIMES * RARE).flatMap((i, k) => (times.length ? Array<unknown>(Math.max(1, Math.min(RARE * RARE, Number(times[k]) || 1))).fill(i) : [i]));
     for (let i = all.length - 1; i >= 0; i--) if (n - i > l.got) {
       l.got = n - i;
       const input = this.legal(all[i]);
@@ -368,9 +451,10 @@ export class Match<S, I> {
   private follow(): void {
     this.now++;
     const input = this.rules.read();
-    this.sent = [[this.now, copy(input)] as [number, unknown], ...this.sent].slice(0, TIMES * this.gap);
-    if (this.now % this.gap === 0) this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
-    if (this.rules.own) this.guess(this.legal(this.sent[0][1]));
+    if (this.sure) this.say(copy(input));
+    else this.sent = [[this.now, copy(input)] as [number, unknown], ...this.sent].slice(0, TIMES * this.gap);
+    if (!this.sure && this.now % this.gap === 0) this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
+    if (this.rules.own) this.guess(this.legal(copy(input)));
     if (this.newest < 0) return;
     if (this.drift && (this.drift.k *= 0.7) < 0.02) this.drift = null;
     this.leads.push(this.newest - this.now);
@@ -386,6 +470,15 @@ export class Match<S, I> {
     while (this.events.length && this.events[0][0] <= this.head) this.rules.told?.(this.events.shift()![1]);
     // The host may still build on a state that the picture has passed.
     for (const k of this.states.keys()) if (k < this.newest - KEPT) this.states.delete(k);
+  }
+  /** To a server: everything once, and what goes on for several steps as one. */
+  private say(input: Plain): void {
+    this.sent.unshift([this.now, input]);
+    if (this.now % Math.max(this.gap, this.rest)) return;
+    const i: unknown[] = [], t: number[] = [];
+    for (const [, x] of this.sent) if (t.length && same(x, i[i.length - 1])) t[t.length - 1]++; else { i.push(x); t.push(1); }
+    this.sent = [];
+    this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i, t, w: this.lost || undefined }, false);
   }
   /**
    * Where the picture should be: at the newest state, going by when they usually came in the last
@@ -433,6 +526,7 @@ export class Match<S, I> {
       if (m.k === 'tell' && m.r === this.round) this.events.push([Number(m.at), m.d]);
       return;
     }
+    if (new Uint8Array(m, 0, 1)[0] === SERVED) { this.fromServer(m); return; }
     const era = this.era;
     unfold(m, (text) => {
       if (era !== this.era) return;
@@ -444,4 +538,42 @@ export class Match<S, I> {
       if (s.n > this.newest) { this.newest = s.n; this.gap = Math.max(1, Math.min(RARE, Math.floor(Number(s.e)) || 1)); this.dones = s.i ?? {}; this.done = this.dones[this.room.me] ?? 0; }
     });
   }
+  private fromServer(m: ArrayBuffer): void {
+    const u = new Unpacker(m, this.grain);
+    let n = 0;
+    try {
+      if (u.count() !== this.round) return;
+      n = u.count();
+      const gap = u.count() + 1, rest = u.count() + 1, chain: number[] = [];
+      for (let k = Math.min(3, u.count()); k > 0; k--) chain.push(n - u.count());
+      if (n <= this.newest) return;
+      if (!chain.every((k) => this.pure.has(k))) { this.lost = n; return; }
+      const was = this.pure.get(this.newest), [a, b, c] = chain.map((k) => this.pure.get(k));
+      const now = chain.length ? u.state(a, b, c) : u.whole();
+      const news = u.whole() as [number, Plain][], dones = u.whole() as [number, number][] | null;
+      this.pure.set(n, now);
+      this.states.set(n, mirror(now, was, this.states.get(this.newest)));
+      for (const k of this.pure.keys()) if (k < n - KEPT) this.pure.delete(k);
+      for (const [ago, d] of news) this.events.push([n - ago, d]);
+      this.dones = dones ? Object.fromEntries(dones.map(([id, ago]) => [id, n - ago])) : {};
+      // Until now it was not known that this is a server. What is under way has been said already.
+      if (!this.sure) { this.sure = true; this.sent = []; }
+      this.at = performance.now();
+      this.newest = n;
+      this.gap = Math.min(RARE, gap);
+      this.rest = Math.min(RARE, rest);
+      this.done = this.dones[this.room.me] ?? 0;
+      this.lost = 0;
+    } catch { this.lost = n; }
+  }
+}
+/** `v` for the game: new objects, but what is the same as in `was` is the same object again as in `out`, which was made from that. */
+function mirror(v: Plain, was: Plain, out: Plain): Plain {
+  if (typeof v !== 'object' || v === null) return v;
+  if (v === was && out !== undefined) return out;
+  const [a, b] = [was, out].map((x) => (typeof x === 'object' && x !== null ? x : {}) as Record<string, Plain>);
+  if (Array.isArray(v)) return v.map((x, i) => mirror(x, a[i], b[i]));
+  const o: Record<string, Plain> = {};
+  for (const k in v) o[k] = mirror(v[k], a[k], b[k]);
+  return o;
 }

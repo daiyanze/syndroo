@@ -274,7 +274,7 @@ async function all(): Promise<void> {
     const server = new ServerRoom({ game: 'check', version: 1, code: 'HERE' }), about = { game: 'check', version: 1, meet: {
       open: async () => { throw new Error('not here'); },
       join: async (_: string, on: { heard(d: unknown): void; lost(): void }) => {
-        const later = (fn: () => void) => { setTimeout(fn, 2); }, copy = (d: unknown) => JSON.parse(JSON.stringify(d)), end = server.enter({ send: (d) => { const c = copy(d); later(() => on.heard(c)); }, close: () => later(() => on.lost()) });
+        const later = (fn: () => void) => { setTimeout(fn, 2); }, copy = (d: unknown) => JSON.parse(JSON.stringify(d)), end = server.enter({ send: (d) => { const c = copy(d); later(() => on.heard(c)); }, bytes: (d) => { const c = d.slice().buffer; later(() => on.heard(c)); }, close: () => later(() => on.lost()) });
         return { server: true, tell: (d: unknown) => { const c = copy(d); later(() => end.heard(c)); }, close: () => end.lost() };
       },
     } };
