@@ -20,6 +20,14 @@ export interface Light {
   over: [x: number, z: number]; reach: number;
 }
 
+export interface StageOptions {
+  /**
+   * What is drawn goes to the screen without waiting for the rest of the page, where the browser can do that. Others take no
+   * notice, and neither does WebGPU. The picture may tear. Try it on the devices you care about.
+   */
+  lowDelay?: boolean;
+}
+
 /**
  * The world with depth, its light and its camera. Games put things on it with `Shapes`, `Blocks`,
  * `Cards`, `Reliefs` and `Sheet`, say where the camera is, and call `render`.
@@ -50,11 +58,11 @@ export class Stage {
   private eased = 1;
 
   /** `slant` is the way from the ground to a raised camera, as height and distance towards the viewer. `shadows` is how fine they are, 0 for none. */
-  constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number);
-  /** @internal */ constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number, painter?: Painter);
-  constructor(canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096, painter?: Painter) {
+  constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number, how?: StageOptions);
+  /** @internal */ constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number, how?: StageOptions, painter?: Painter);
+  constructor(canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096, how: StageOptions = {}, painter?: Painter) {
     watch.staged = true;
-    this.painter = painter ?? new WebGLPainter(canvas, shadows > 0);
+    this.painter = painter ?? new WebGLPainter(canvas, shadows > 0, how.lowDelay);
     // Only what stands still throws shadows, so they are worked out once and again when it changes.
     this.shadowsChanged();
     this.sun.castShadow = shadows > 0;

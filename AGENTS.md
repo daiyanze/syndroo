@@ -66,6 +66,8 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **静止时不重画**，用 `loop.due(moves)`。联机时不能限帧，别人会看得更晚。
 - **没人碰时降帧，要顾到没有事件的输入。** 手柄和当手柄的手机按下时网页收不到事件，每秒 12 帧又会漏掉短短一按。所以有手柄时 `Loop` 仍每帧看一眼，新的输入方式要调用 `src/picture.ts` 的 `stir`。（`test/shell.mjs`）
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
+- **浏览器说 `desynchronized` 是 `true`，不等于真的更快。** Chrome 只看网页有没有要求：Mac 上没有这个功能，它也照样说 `true`。所以引擎不提供“有没有生效”的判断，只能在真屏幕上比。
+- **不透明又要低延迟的 WebGL 画布，在安卓模拟器的 Chrome 里什么都画不出来，也不报错。** 所以 `src/solid/painter.ts` 先在另一张小画布上试画一点，不行就改用透明的。试画用的那张要留着：马上用 `loseContext` 还回去，下一个 `Stage` 会让整张网页停住。（`test/delay.mjs`、`test/phone/page.ts`）
 
 ### Safari 和手机
 
@@ -129,7 +131,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，切走再回来时麦克风和摄像头重新打开（真手机），待机到底省多少电，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，切走再回来时麦克风和摄像头重新打开（真手机），待机到底省多少电，Firefox。低延迟画布（`lowDelay`）在真手机和真电脑上到底快多少、会不会撕裂。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

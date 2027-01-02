@@ -50,6 +50,8 @@ export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
 
 // Drawing a flat world.
+export type { FlatOptions } from './flat';
+export { flat } from './flat';
 export { Camera, fillWindow } from './camera';
 export type { Edge } from './edge';
 export { atEdge } from './edge';

@@ -61,8 +61,9 @@ await load(); is('the page is kept', await step(), { tab: 'more' });
 await run(() => document.querySelector('[data-tab=more]').focus()); is('on the names the arrows turn', await key('ArrowLeft'), { tab: 'heroes', focus: 'heroes' }); await key('ArrowLeft');
 
 // ---- asking twice ----
-is('the first press asks', await key('KeyR'), { did: '', quit: 'Again', tab: 'game' });
-await keyboard.press('KeyR'); is('one that comes at once is the same', await step(), { did: '', quit: 'Again' });
+// Both from within the page, as a busy machine may need half a second for each from outside, and then the second is not at once.
+const [once, twice] = await run(() => [0, 1].map(() => { for (const type of ['keydown', 'keyup']) document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: 'r', code: 'KeyR', bubbles: true, cancelable: true })); return window.step(); }));
+is('the first press asks', once, { did: '', quit: 'Again', tab: 'game' }); is('one that comes at once is the same', twice, { did: '', quit: 'Again' });
 await page.waitForTimeout(300); is('the second one does it', await key('KeyR'), { did: 'quit', quit: 'Quit' });
 await page.click('#quit'); is('so it is with a click', await step(), { did: '', quit: 'Again' });
 await page.waitForFunction(() => document.getElementById('quit').textContent === 'Quit', null, { timeout: 6000 }); check('after a while it is as before', !(await page.getAttribute('#quit', 'data-asking')));

@@ -16,6 +16,28 @@ canvas.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
 
 It clears the canvas, so call it at the start and on `resize`, and not when you want to keep what is there.
 
+## A canvas with low delay
+
+A finished picture usually waits until the browser has put the whole page together. With `lowDelay` the canvas goes to the screen without waiting for the page, so there may be a little less time between the finger and the picture. It is for games where the picture follows the hand closely, such as motion games, handwriting and rhythm.
+
+::demo delay Drag to the left and right, and see which of the two yellow bars follows more closely. On many devices there is no difference to see
+
+```ts
+import { flat } from 'syndroo';
+
+const canvas = document.querySelector('canvas')!;
+const g = flat(canvas, { lowDelay: true });   // instead of canvas.getContext('2d')
+```
+
+For 3D it is the fourth argument of `Stage`, see [there](solid.md#low-delay).
+
+- It is off by default. How much it saves has not been measured on real devices yet, so compare on those you care about, and turn it on if you can tell.
+- Chrome and Edge have it on Android, Windows and ChromeOS. Chrome on a Mac, Safari, iPhones and Firefox show the picture as ever, no sooner and without an error.
+- The picture may tear: the upper part is new and the lower part still old.
+- Cover the whole canvas in one go for every picture. Clear it first and draw a while later, and it flickers.
+- Such a canvas is solid, and black where nothing is drawn (Safari may still let the page show there, so do not count on it for a background), so that menus and buttons may lie over it as usual. `seeThrough: true` lets the page show through, but then nothing of the page may lie over it.
+- Call it before anything is drawn. A canvas can not be changed later: to let players switch, load the page anew or take a new canvas.
+
 ## Camera
 
 <!-- given: import { Camera } from 'syndroo'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->

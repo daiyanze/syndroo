@@ -101,5 +101,5 @@ export async function openWebGPU(canvas: HTMLCanvasElement, slant?: [up: number,
   const tidy = new Tidy(device);
   const gl = new WebGPURenderer({ canvas, device, antialias: true, alpha: false });
   await gl.init();
-  return new Stage(canvas, slant, shadows, new WebGPUPainter(gl, shadows > 0, tidy));
+  return new Stage(canvas, slant, shadows, {}, new WebGPUPainter(gl, shadows > 0, tidy));
 }

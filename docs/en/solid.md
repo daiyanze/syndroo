@@ -72,6 +72,17 @@ console.log(stage.api);   // 'webgpu' or 'webgl'
 - A canvas that was drawn on with one can not change to the other. To let players switch, load the page anew or take a new canvas.
 - The code for WebGPU is only packed into your game when you import `syndroo/solid/webgpu`.
 
+## Low delay
+
+```ts
+import { Stage } from 'syndroo/solid';
+
+const canvas = document.querySelector('canvas')!;
+const stage = new Stage(canvas, [30, 21], 4096, { lowDelay: true });   // the two in the middle are the usual slant and shadows
+```
+
+The picture goes to the screen without waiting for the page. Which browsers have it and what may go wrong is as with [a flat canvas with low delay](draw.md#a-canvas-with-low-delay). It is for WebGL only: `openWebGPU` does not take it, as WebGPU has nothing like it.
+
 ## Putting things in
 
 | Part | What it is for | How |

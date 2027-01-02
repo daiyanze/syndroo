@@ -1,6 +1,6 @@
 // Worlds with depth, drawn by the graphics card. Only the files of this folder may import three.js,
 // and nothing of it may show here, so that it can be replaced one day. See CONTRIBUTING.md.
-export type { Eye, Light, Raised } from './stage';
+export type { Eye, Light, Raised, StageOptions } from './stage';
 export { Stage } from './stage';
 export type { Spot } from './atlas';
 export { Atlas } from './atlas';

@@ -16,6 +16,28 @@ canvas.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
 
 它会清空画布，所以在开头和 `resize` 时调用，不想清空时别调用。
 
+## 低延迟画布
+
+平时，画好的一帧要等浏览器把整张网页拼好才上屏。`lowDelay` 让画布不等网页，直接上屏，手指和画面之间的延迟可能短一点。适合画面紧跟着手的游戏，例如体感、手写和节奏游戏。
+
+::demo delay 左右拖动，看上下两条黄色谁跟手更紧。很多设备上看不出差别
+
+```ts
+import { flat } from 'syndroo';
+
+const canvas = document.querySelector('canvas')!;
+const g = flat(canvas, { lowDelay: true });   // 代替 canvas.getContext('2d')
+```
+
+3D 写在 `Stage` 的第四个参数里，见[这里](solid.md#低延迟)。
+
+- 默认不开。引擎还没有在真设备上量过能快多少，先在你要支持的设备上比一比，看得出来再开。
+- 有这个功能的是安卓、Windows 和 ChromeOS 上的 Chrome 和 Edge。Mac 上的 Chrome、Safari、iPhone 和 Firefox 照常显示，不会更快，也不会出错。
+- 画面可能撕裂，也就是上半张新、下半张旧。
+- 每一帧都要一口气铺满整张画布，不要先清空、过一会儿再画，不然会闪。
+- 这样的画布默认不透明，没画到的地方是黑色（Safari 里可能仍然透明，所以别靠这个黑色当背景），菜单和按钮才能照常盖在上面。`seeThrough: true` 让它透明，但那时上面不能盖任何网页元素。
+- 要在第一次画之前调用。画布建好以后改不了，要让玩家切换，就重新加载网页或换一张画布。
+
 ## Camera
 
 <!-- given: import { Camera } from 'syndroo'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->

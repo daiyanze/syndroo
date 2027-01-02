@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Gestures, Grid, Guide, Loop, Mic, Motion, Music, Notice, Pager, Rng, SenseError, Shell, Stereo, Synth, Tabs, Thinker, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, hunch, keepText, keptText, lookOut, moveBody, newBody, newMind, notice, picture, reacts, remember, showMind, sight, steady, wits } from '../../src';
+import { Assets, Choice, Clips, Dark, Gestures, Grid, Guide, Loop, Mic, Motion, Music, Notice, Pager, Rng, SenseError, Shell, Stereo, Synth, Tabs, Thinker, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, flat, hunch, keepText, keptText, lookOut, moveBody, newBody, newMind, notice, picture, reacts, remember, showMind, sight, steady, wits } from '../../src';
 import { Beacon, Match, Nearby, Room, Teams, Voice, aroundTabs, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -212,6 +212,12 @@ async function all(): Promise<void> {
     return [less && now < wide && p[2] > 100 && canvas.width === wide, [wide, now, canvas.width, ...p]];
   });
   await attempt('WebGL draws', async () => { const c = document.createElement('canvas'), p = await draws(new Stage(c), c); return [right(p), p]; });
+  await attempt('canvases with low delay draw', async () => {
+    const c = document.createElement('canvas'), p = await draws(new Stage(c, undefined, undefined, { lowDelay: true }), c), f = flat(Object.assign(document.createElement('canvas'), { width: 9, height: 9 }), { lowDelay: true });
+    f.fillStyle = '#e33'; f.fillRect(0, 0, 9, 9);
+    const d = [...f.getImageData(4, 4, 1, 1).data];
+    return [right(p) && d[0]! > 200 && d[2]! < 90, [p, d]];
+  });
   await attempt('WebGPU draws', async () => {
     const c = document.createElement('canvas');
     let stage: Stage;

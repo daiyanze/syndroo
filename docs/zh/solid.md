@@ -72,6 +72,17 @@ console.log(stage.api);   // 'webgpu' 或 'webgl'
 - 一张画布用过其中一种就不能换成另一种。要让玩家在设置里切换，就重新加载网页，或换一张新画布。
 - WebGPU 的代码只在引入 `syndroo/solid/webgpu` 时才会打包进游戏。
 
+## 低延迟
+
+```ts
+import { Stage } from 'syndroo/solid';
+
+const canvas = document.querySelector('canvas')!;
+const stage = new Stage(canvas, [30, 21], 4096, { lowDelay: true });   // 中间两个是默认的镜头方向和阴影精细度
+```
+
+画面不等网页拼好就上屏。哪些浏览器有、会有什么问题，和 [2D 的低延迟画布](draw.md#低延迟画布)一样。只有 WebGL 能用，`openWebGPU` 没有这一项，因为 WebGPU 没有对应的功能。
+
 ## 往里放东西
 
 | 部分 | 放什么 | 怎么用 |

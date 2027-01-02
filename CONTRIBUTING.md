@@ -29,6 +29,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/teams.mjs` 检查分队：换队、抢最后一个位置、换房主、断线回来，也在服务器的房间里试，不用浏览器。
 - `test/nearby.mjs` 检查附近房间的列表：在会丢消息的假网络里，在服务器的房间里，再用 Chrome 里的真房间关门、离开、换房主，约 25 秒。
 - `test/dark.mjs` 检查光照和被墙挡住的视线，也要用 Playwright 和 Chrome。
+- `test/delay.mjs` 检查低延迟画布：有没有按要求创建，画面和普通画布是否一样。快不快只有真屏幕能看出来，用文档里的 delay 例子比。
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
 - `test/minds.mjs` 检查电脑玩家：有代价和跳跃的寻路和穷举的结果一样，看、反应、记忆、避让，不用浏览器。`test/thinker.mjs` 用浏览器检查另一个线程里的长考和调试画面。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
@@ -48,7 +49,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
 - `test/back.mjs` 会让人断网、刷新或关掉网页，看能不能回到原来的座位，两个房主会不会合成一局，约半分钟。
 - `test/phone/lan.ts` 是量真 Wi-Fi 能几个人一起玩的网页 `/lan.html`：一台开房间，其他扫码，从 4 人测到最多 32 人，最后一档再测一次挤的时候自动少发，每台手机会假扮几个人，最后复制结果。它要连配对服务，用 `MEET=https://… bun run docs` 写进去，或在网址后加 `?meet=https://…`。`test/lan-page.mjs` 只检查这一页能从头走到尾，不看快慢。
-- `test/new.mjs`、`test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/fit.mjs`、`test/choice.mjs`、`test/pager.mjs`、`test/gestures.mjs`、`test/settings.mjs`、`test/guide.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/together.mjs`、`test/nearby.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/new.mjs`、`test/solid.mjs`、`test/delay.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/fit.mjs`、`test/choice.mjs`、`test/pager.mjs`、`test/gestures.mjs`、`test/settings.mjs`、`test/guide.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/together.mjs`、`test/nearby.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 - 每个 PR 都会在 GitHub 上跑 `.github/workflows/browsers.yml`：Chrome 跑全部测试，WebKit 跑它能跑的，再在 Mac 的 Safari、iPhone 模拟器和安卓模拟器里打开 `test/phone/page.ts` 真的点一遍。做法和命令写在 `test/phone/run.mjs` 开头。加了新功能，在 `page.ts` 里也加一项；文档的例子会自动跟着试。
 - 真手机打开 https://staging.syndroo.com/check.html ，照着提示点，最后把结果复制下来。传感器、麦克风、摄像头和声音好不好听，只有这样才试得到。
 - 量真手机有多快，打开 https://staging.syndroo.com/speed.html ：反复画 2D 和 3D 的场景 10 分钟，看发热后会不会变慢，最后复制结果。代码在 `test/phone/speed.ts`；`test/speed.mjs` 只检查这一页能从头走到尾，不看快慢。
