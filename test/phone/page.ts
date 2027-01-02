@@ -212,6 +212,16 @@ async function all(): Promise<void> {
     return [less && now < wide && p[2] > 100 && canvas.width === wide, [wide, now, canvas.width, ...p]];
   });
   await attempt('WebGL draws', async () => { const c = document.createElement('canvas'), p = await draws(new Stage(c), c); return [right(p), p]; });
+  for (const lowDelay of [true]) await attempt(`probe over ${lowDelay}`, async () => {
+    const c = document.createElement('canvas'), b = document.createElement('div');
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9998'; b.style.cssText = 'position:fixed;left:0;top:0;width:50%;height:50%;background:#00ff00;z-index:9999';
+    document.body.append(c, b);
+    const stage = new Stage(c, undefined, 0, { lowDelay }); stage.resize(innerWidth, innerHeight); stage.air('#ff00ff'); stage.lookDown({ x: 0, z: 0, tall: 5 });
+    const end = performance.now() + 9000; let told = false;
+    while (performance.now() < end) { await frame(); stage.render(); if (!told && performance.now() > end - 7000) { told = true; tell({ shot: String(lowDelay) }); } }
+    const alpha = c.getContext('webgl2')!.getContextAttributes()!.alpha; c.remove(); b.remove();
+    return [true, { alpha }];
+  });
   await attempt('canvases with low delay draw', async () => {
     const c = document.createElement('canvas'), p = await draws(new Stage(c, undefined, undefined, { lowDelay: true }), c), f = flat(Object.assign(document.createElement('canvas'), { width: 9, height: 9 }), { lowDelay: true });
     f.fillStyle = '#e33'; f.fillRect(0, 0, 9, 9);

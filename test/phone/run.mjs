@@ -35,6 +35,10 @@ const hear = (r) => {
   if (r.about) console.log(`ON    ${r.about}  ${r.size.join(' ')}${r.secure ? '' : '  not secure'}`);
   else if (r.ask) { console.log(`      ${r.ask}`); n++; now = `${n} ${r.ask}`; asked.push(r.ask); }
   else if (r.broke) why = r.broke;
+  else if (r.shot) setTimeout(() => {
+    const d = sh('adb', ['exec-out', 'screencap'], 30000, { encoding: 'buffer', maxBuffer: 1 << 26 }), w = d.readUInt32LE(0), h = d.readUInt32LE(4), off = d.length - w * h * 4, many = {};
+    for (let y = 0; y < 12; y++) { let line = ''; for (let x = 0; x < 6; x++) { const i = off + (Math.floor((y + 0.5) * h / 12) * w + Math.floor((x + 0.5) * w / 6)) * 4; line += ` ${d.subarray(i, i + 3).toString('hex')}`; } console.log(`probe shot ${r.shot}${line}`); }
+  }, 1500);
   else if (r.done) { ended = true; now = `${++n} done`; }
   else { if (r.ok === false) failures++; else if (r.ok) passes++; console.log(`${r.ok === null ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.more ? `  ${r.more}` : ''}`); }
 };
