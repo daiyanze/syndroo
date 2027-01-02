@@ -19,6 +19,9 @@ export interface Painter {
   fading(o: Look, lit: boolean): THREE.Material;
 }
 
+/** What came of trying a solid canvas. It is kept: when it was given back at once, the next stage brought the whole page to a stop in that same emulator. */
+let trial: { gl: WebGL2RenderingContext | null; solid: boolean } | null = null;
+
 /**
  * WebGL with low delay, which three.js has no word for. The canvas keeps its picture, or the screen may catch it just after the
  * browser has emptied it. And it should be solid, as Chrome asks for nothing of the page to lie over one that is not. But Chrome in the
@@ -26,16 +29,18 @@ export interface Painter {
  */
 function soon(canvas: HTMLCanvasElement, how: WebGLContextAttributes): WebGL2RenderingContext | null {
   const make = (c: HTMLCanvasElement, alpha: boolean) => c.getContext('webgl2', { ...how, alpha, depth: true, stencil: false, preserveDrawingBuffer: true, desynchronized: true } as WebGLContextAttributes) as WebGL2RenderingContext | null;
-  const trial = document.createElement('canvas'), dot = new Uint8Array(4);
-  trial.width = trial.height = 4;
-  const gl = make(trial, false);
-  if (gl) {
-    gl.clearColor(1, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (!trial) {
+    const c = document.createElement('canvas'), dot = new Uint8Array(4);
+    c.width = c.height = 4;
+    const gl = make(c, false);
+    if (gl) {
+      gl.clearColor(1, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    }
+    trial = { gl, solid: dot[0]! > 200 };
   }
-  return make(canvas, dot[0]! < 200);
+  return make(canvas, !trial.solid);
 }
 
 export class WebGLPainter implements Painter {

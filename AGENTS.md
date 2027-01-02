@@ -67,7 +67,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **没人碰时降帧，要顾到没有事件的输入。** 手柄和当手柄的手机按下时网页收不到事件，每秒 12 帧又会漏掉短短一按。所以有手柄时 `Loop` 仍每帧看一眼，新的输入方式要调用 `src/picture.ts` 的 `stir`。（`test/shell.mjs`）
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
 - **浏览器说 `desynchronized` 是 `true`，不等于真的更快。** Chrome 只看网页有没有要求：Mac 上没有这个功能，它也照样说 `true`。所以引擎不提供“有没有生效”的判断，只能在真屏幕上比。
-- **不透明又要低延迟的 WebGL 画布，在安卓模拟器的 Chrome 里什么都画不出来，也不报错。** 所以 `src/solid/painter.ts` 先在另一张小画布上试画一点，不行就改用透明的。（`test/delay.mjs`、`test/phone/page.ts`）
+- **不透明又要低延迟的 WebGL 画布，在安卓模拟器的 Chrome 里什么都画不出来，也不报错。** 所以 `src/solid/painter.ts` 先在另一张小画布上试画一点，不行就改用透明的。试画用的那张要留着：马上用 `loseContext` 还回去，下一个 `Stage` 会让整张网页停住。（`test/delay.mjs`、`test/phone/page.ts`）
 
 ### Safari 和手机
 

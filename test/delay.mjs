@@ -62,9 +62,11 @@ try {
   if (chrome) check('the browser takes that too', low.got === true && plain.got === false, told);
   check('and it looks the same to the pixel', low.first === plain.first && low.colors > 5, told);
   // As Chrome in the Android emulator: a solid WebGL canvas with low delay stays empty, without an error.
+  await page.reload();
   const broken = await page.evaluate(() => {
+    const asked = new WeakMap();
     const real = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, how) { const g = real.call(this, kind, how); if (kind === 'webgl2' && how?.desynchronized && !how.alpha) g.clear = () => {}; return g; };
+    HTMLCanvasElement.prototype.getContext = function (kind, how) { if (!asked.has(this)) asked.set(this, { ...how }); const g = real.call(this, kind, how); if (kind === 'webgl2' && how?.desynchronized && !how.alpha) g.clear = () => {}; return g; };
     const c = document.createElement('canvas'), stage = new S.Stage(c, [30, 21], 0, { lowDelay: true }), gl = c.getContext('webgl2'), p = new Uint8Array(4);
     HTMLCanvasElement.prototype.getContext = real;
     stage.resize(64, 64); stage.air('#f00'); stage.lookDown({ x: 0, z: 0, tall: 5 }); stage.render();
